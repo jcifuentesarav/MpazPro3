@@ -29,27 +29,18 @@ import com.mpazpro3.app.navigation.Rutas
 import com.mpazpro3.app.ui.components.BarraSuperior
 import com.mpazpro3.app.viewmodel.MpazProViewModel
 
-/**
- * Evaluación final del contenido. RF: "responder la evaluación final dentro del número de
- * intentos permitidos". Regla de negocio: el máximo de intentos (definido por el docente) debe
- * respetarse estrictamente.
- *
- * TODO(equipo):
- *  - evaluacionFinalDe() hoy devuelve TODAS las actividades; debe devolver solo las preguntas
- *    de la evaluación final del contenido.
- *  - intentosRestantes() hoy devuelve null (sin calcular); con 0 intentos el botón Enviar ya
- *    queda deshabilitado.
- *  - enviarEvaluacion() todavía no registra el intento.
- */
 @Composable
 fun EvaluacionFinalScreen(navController: NavHostController, viewModel: MpazProViewModel) {
     val contenidoId by viewModel.contenidoSeleccionadoId.collectAsState()
     val usuario by viewModel.usuarioActivo.collectAsState()
+    val seguimientos by viewModel.seguimientos.collectAsState()
+    val asignaciones by viewModel.asignaciones.collectAsState()
     val estudianteId = usuario?.id.orEmpty()
     val preguntas = remember(contenidoId) { viewModel.evaluacionFinalDe(contenidoId) }
-    val intentos = viewModel.intentosRestantes(estudianteId, contenidoId.orEmpty())
+    val intentos = remember(seguimientos, asignaciones, estudianteId, contenidoId) {
+        viewModel.intentosRestantes(estudianteId, contenidoId.orEmpty())
+    }
 
-    // Respuestas elegidas: id de la pregunta -> posición de la alternativa
     var respuestas by remember { mutableStateOf(mapOf<String, Int>()) }
 
     Scaffold(topBar = { BarraSuperior("Evaluación final", navController) }) { padding ->
@@ -62,9 +53,14 @@ fun EvaluacionFinalScreen(navController: NavHostController, viewModel: MpazProVi
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                if (intentos == null) "Intentos restantes: (pendiente de implementar)" else "Intentos restantes: $intentos",
-                style = MaterialTheme.typography.titleMedium
+                "Intentos restantes: $intentos",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (intentos == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
             )
+
+            if (preguntas.isEmpty()) {
+                Text("No hay preguntas de evaluación final para este contenido.", style = MaterialTheme.typography.bodyLarge)
+            }
 
             preguntas.forEachIndexed { numero, pregunta ->
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -87,7 +83,7 @@ fun EvaluacionFinalScreen(navController: NavHostController, viewModel: MpazProVi
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                enabled = respuestas.size == preguntas.size && preguntas.isNotEmpty() && intentos != 0,
+                enabled = respuestas.size == preguntas.size && preguntas.isNotEmpty() && intentos > 0,
                 onClick = {
                     viewModel.enviarEvaluacion(estudianteId, contenidoId.orEmpty(), respuestas)
                     navController.navigate(Rutas.ESTUDIANTE_REVISION)

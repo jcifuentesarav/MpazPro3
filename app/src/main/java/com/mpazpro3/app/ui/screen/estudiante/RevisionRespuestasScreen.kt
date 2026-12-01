@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -23,20 +24,14 @@ import com.mpazpro3.app.navigation.Rutas
 import com.mpazpro3.app.ui.components.BarraSuperior
 import com.mpazpro3.app.viewmodel.MpazProViewModel
 
-/**
- * Revisión de respuestas: el estudiante ve cuáles de sus respuestas fueron correctas o
- * incorrectas. RF: "revisar cuáles de sus respuestas fueron correctas o incorrectas".
- *
- * Importante: esta pantalla muestra SUS respuestas, no el informe pedagógico (al que el
- * estudiante no tiene acceso).
- *
- * TODO(equipo): respuestasDe() hoy devuelve una lista vacía.
- */
 @Composable
 fun RevisionRespuestasScreen(navController: NavHostController, viewModel: MpazProViewModel) {
     val contenidoId by viewModel.contenidoSeleccionadoId.collectAsState()
     val usuario by viewModel.usuarioActivo.collectAsState()
-    val respuestas = viewModel.respuestasDe(usuario?.id.orEmpty(), contenidoId.orEmpty())
+    val seguimientos by viewModel.seguimientos.collectAsState()
+    val respuestas = remember(seguimientos, usuario, contenidoId) {
+        viewModel.respuestasDe(usuario?.id.orEmpty(), contenidoId.orEmpty())
+    }
 
     Scaffold(topBar = { BarraSuperior("Mis respuestas", navController) }) { padding ->
         Column(
@@ -48,7 +43,7 @@ fun RevisionRespuestasScreen(navController: NavHostController, viewModel: MpazPr
         ) {
             if (respuestas.isEmpty()) {
                 Text(
-                    "Todavía no hay respuestas para revisar (respuestasDe() está pendiente de implementar).",
+                    "Todavía no hay respuestas registradas para este contenido.",
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
@@ -57,7 +52,7 @@ fun RevisionRespuestasScreen(navController: NavHostController, viewModel: MpazPr
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(respuestas) { respuesta ->
+                items(respuestas, key = { it.actividadId }) { respuesta ->
                     val actividad = viewModel.actividadPorId(respuesta.actividadId)
                     val elegida = actividad?.alternativas?.getOrNull(respuesta.alternativaElegida)?.texto.orEmpty()
                     Card(modifier = Modifier.fillMaxWidth()) {
