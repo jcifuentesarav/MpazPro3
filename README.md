@@ -1,137 +1,77 @@
-# MPAZ PRO 3° — Proyecto base (Sección 007, San Bernardo)
+# MPAZ PRO 3° — Apoyo Didáctico y Seguimiento del Aprendizaje
 
-Proyecto Android base para el caso de Vinculación con el Medio **"MPAZ PRO 3°: Apoyo didáctico y seguimiento del aprendizaje"** de la Escuela Escritora Marcela Paz. Es el punto de partida común de todos los equipos de la sección: trae la estructura, las pantallas de cada módulo y perfil, la navegación y la persistencia configurada. **La lógica de negocio del caso no está implementada**: esa es la parte que construye cada equipo.
+Aplicación Android desarrollada en Kotlin y Jetpack Compose para el caso **"MPAZ PRO 3°"** (Escuela Escritora Marcela Paz, Sección 007). Permite gestionar contenidos curriculares por perfil (UTP, Docente y Estudiante), realizar actividades y evaluaciones, generar/validar informes pedagógicos y usar recursos nativos de Android.
 
-Documentación del caso (carpeta `docs/`):
+---
 
-- `Requerimientos_Seccion007.pdf`: requerimientos funcionales, reglas de negocio, RNF y supuestos.
-- `Consultas_Pendientes_Seccion007.pdf`: preguntas abiertas al CITT (Paz Morales). No resolver con supuestos propios.
+## Funcionalidades implementadas (Entrega 3)
 
-## Cómo abrir y ejecutar
+### 1. Acceso y validación de formularios
+- **Login por perfil** (`LoginScreen`): validación campo por campo con íconos (`CheckCircle` / `Error`), mensajes de error claros y control de visibilidad de clave.
+- **Validación en formularios**:
+  - `DetalleContenidoUtpScreen`: exige observación mínima de 5 caracteres al rechazar un contenido, con íconos de validación.
+  - `PlanificacionDocenteScreen`: valida selección de objetivos aprobados y rango de intentos (1 a 10) con íconos y retroalimentación visual.
 
-1. Descomprimir el ZIP en una carpeta limpia.
-2. Android Studio → **File > Open…** → seleccionar la carpeta que contiene `settings.gradle.kts`.
-3. Esperar el Gradle Sync (la primera vez necesita internet).
-4. Ejecutar ▶ **Run 'app'**.
-5. En el login, usar **"Modo desarrollo"** para entrar con cualquiera de los tres perfiles (el login real es tarea del equipo).
+### 2. Módulos por perfil
+- **Jefatura UTP**: listado con filtros por asignatura y estado (`ContenidosUtpScreen`) y aprobación/rechazo con observaciones (`DetalleContenidoUtpScreen`).
+- **Docente**:
+  - Panel de asignaciones del curso (`PanelDocenteScreen`).
+  - Planificación de contenidos aprobados y máximo de intentos (`PlanificacionDocenteScreen`).
+  - Resultados del curso (`ResultadosCursoScreen`) con selector del contenido que el docente está revisando, barras de progreso animadas, exportación a CSV y compartir resumen.
+  - **Informe pedagógico** (`InformeDocenteScreen`):
+    - Genera el informe **para el contenido seleccionado por el docente** (sin usar `"C2"` fijo por defecto).
+    - Avisa en pantalla mediante `AvisoBanner` y `Snackbar` cuando el estudiante no tiene respuestas, cuando el informe ya está validado o si el usuario no es docente (sin `println`).
+    - **Animaciones** en generación y transición de estado (`Borrador → Validado`) con cambio de color, ícono y escala (`AnimatedContent`, `AnimatedVisibility`, `animateColorAsState`).
+- **Estudiante**:
+  - Mis actividades asignadas con progreso (`InicioEstudianteScreen`).
+  - Material de estudio con **audio de apoyo** (`MaterialScreen`).
+  - Desafíos ordenados por dificultad con retroalimentación animada (`DesafiosScreen`).
+  - Evaluación final respetando el máximo de intentos (`EvaluacionFinalScreen`).
+  - Revisión de respuestas correctas/incorrectas (`RevisionRespuestasScreen`).
 
-Si Android Studio sugiere actualizar Gradle o el Android Gradle Plugin, **no aceptar**: las versiones están fijadas para que todos los equipos usen exactamente las mismas.
+### 3. Recursos nativos de Android y permisos
+1. **Notificaciones locales (`NotificationCompat` + `NotificationManager`)**: al validar un informe pedagógico, se solicita el permiso en tiempo de ejecución `POST_NOTIFICATIONS` (Android 13+ / API 33+) y se envía una notificación local del sistema (`util/NotificacionHelper.kt`).
+2. **Compartir informe y resultados (`Intent.ACTION_SEND`)**: permite compartir el informe pedagógico o los resultados del curso mediante la hoja nativa de Android (`util/CompartirHelper.kt`).
+3. **Exportar resultados (`ActivityResultContracts.CreateDocument`)**: guarda los resultados del curso en formato `.csv` en el almacenamiento elegido por el usuario.
+4. **Audio de apoyo (`TextToSpeech`)**: lectura en voz alta del material didáctico en español con botón de reproducir/detener (`util/AudioApoyoHelper.kt`).
 
-Usuarios de prueba (en `data/MockData.kt`, para cuando implementen el login):
+---
+
+## Usuarios de prueba (datos ficticios en `MockData.kt`)
 
 | Perfil | Usuario | Clave |
 |---|---|---|
-| Jefatura UTP | utp@mpazpro3.cl | utp123 |
-| Docente 3° básico A | docente.3basicoA@mpazpro3.cl | docente123 |
-| Estudiante | est001 | 1234 |
+| Jefatura UTP | `utp@mpazpro3.cl` | `utp123` |
+| Docente 3° básico A | `docente.3basicoA@mpazpro3.cl` | `docente123` |
+| Estudiante | `est001` | `1234` |
 
-La forma en que se autentica el estudiante está pendiente de confirmar con el CITT.
+*(Se mantiene temporalmente el acceso rápido "Modo desarrollo" en `LoginScreen` para facilitar pruebas durante la revisión.)*
 
-## Stack
+---
 
-Kotlin 2.0 · Jetpack Compose · Material 3 · MVVM (ViewModel + StateFlow) · Navigation Compose · Room + KSP y DataStore (ya configurados en Gradle). El caso no define el stack: se aplica el estándar de la asignatura mientras el CITT no indique otra cosa. El caso **no** permite usar cámara, GPS, micrófono ni datos biométricos.
-
-## Flujo de pantallas
-
-```
-LOGIN ──(según perfil)──┬─> UTP: Contenidos ──> Revisar contenido (aprobar / rechazar)
-                        ├─> DOCENTE: Panel ──> Planificación (objetivos, intentos, asignar)
-                        │                 └─> Resultados del curso ──> Informe pedagógico
-                        └─> ESTUDIANTE: Mis actividades ──> Material ──> Desafíos
-                                        ──> Evaluación final ──> Mis respuestas
-Cerrar sesión (cualquier perfil) ──> LOGIN
-```
-
-El botón atrás nativo de Android funciona solo (lo maneja el NavHost). La flecha "←" de la barra superior hace lo mismo. Al ingresar, el login sale de la pila; "Cerrar sesión" la limpia completa. Ninguna pantalla del estudiante navega al informe pedagógico (restricción del caso).
-
-## Estructura del código (`app/src/main/java/com/mpazpro3/app/`)
+## Estructura del proyecto (`app/src/main/java/com/mpazpro3/app/`)
 
 | Carpeta | Contenido |
 |---|---|
-| `model/` | `Contenido`, `RecursoDidactico`, `Actividad`, `Asignacion`, `Estudiante`, `SeguimientoAvance`, `InformeDocente`, `Usuario`, `Perfil` y sus enums. Corresponden a las entidades del caso. |
-| `data/` | `MockData.kt`: datos y textos pedagógicos ficticios de ejemplo. |
-| `data/local/` | `PersistenciaPendiente.kt`: guía de qué entidades, DAOs y base de datos crear con Room. |
-| `viewmodel/` | `MpazProViewModel`: un solo ViewModel compartido. Todas las funciones pendientes están marcadas con `TODO(equipo)`. |
-| `navigation/` | `AppNavigation`: rutas, NavHost, ingreso por perfil y cierre de sesión. |
-| `ui/components/` | `BarraSuperior` (flecha atrás y cerrar sesión) y `SelectorDesplegable` (lista desplegable reutilizable). |
-| `ui/screen/` | `LoginScreen` y una carpeta por perfil: `utp/`, `docente/`, `estudiante/`. |
-| `ui/theme/` y `res/` | Tema, colores, logo e ícono **provisionales**. |
+| `model/` | Entidades del dominio (`Contenido`, `RecursoDidactico`, `Actividad`, `Asignacion`, `Estudiante`, `SeguimientoAvance`, `InformeDocente`, `Usuario`, `Perfil`). |
+| `data/` | `MockData.kt` con datos ficticios de prueba y `data/local/PersistenciaPendiente.kt`. |
+| `viewmodel/` | `MpazProViewModel.kt` (lógica de negocio, `StateFlow`, avisos de interfaz `AvisoUi`). |
+| `navigation/` | `AppNavigation.kt` (rutas y flujo por perfil). |
+| `ui/components/` | `BarraSuperior`, `SelectorDesplegable`, `AvisoBanner`. |
+| `ui/screen/` | Pantallas de Login, UTP, Docente y Estudiante. |
+| `util/` | `NotificacionHelper`, `CompartirHelper`, `AudioApoyoHelper`. |
 
-## Trazabilidad: requerimiento → pantalla → función a implementar
+---
 
-| Módulo | Requerimiento | Pantalla (ya construida) | Función en el ViewModel (TODO del equipo) |
-|---|---|---|---|
-| Acceso | Inicio de sesión por perfil | `LoginScreen` | `login()` |
-| Autorización (UTP) | Revisar y autorizar o rechazar un contenido | `ContenidosUtpScreen`, `DetalleContenidoUtpScreen` | `aprobarContenido()`, `rechazarContenido()` |
-| Autorización (UTP) | Registrar el estado de aprobación | `DetalleContenidoUtpScreen` | `aprobarContenido()`, `rechazarContenido()` |
-| Autorización (UTP) | Filtrar contenidos por asignatura y estado | `ContenidosUtpScreen` | `contenidosFiltrados()` |
-| Planificación docente | Seleccionar objetivos disponibles (autorizados) | `PlanificacionDocenteScreen` | `contenidosDisponiblesParaAsignar()` |
-| Planificación docente | Asignar contenidos y desafíos al curso | `PlanificacionDocenteScreen`, `PanelDocenteScreen` | `asignarAlCurso()`, `asignacionesDelCurso()` |
-| Planificación docente | Definir el máximo de intentos de la evaluación final | `PlanificacionDocenteScreen` | `asignarAlCurso()` |
-| Planificación docente | Revisar y descargar resultados | `ResultadosCursoScreen` | `progresoGeneral()`, `descargarResultados()` |
-| Experiencia del estudiante | Consultar el material asignado | `InicioEstudianteScreen`, `MaterialScreen` | `contenidosDelEstudiante()`, reproducción de audio |
-| Experiencia del estudiante | Desafíos de dificultad progresiva | `DesafiosScreen` | `desafiosDe()`, `responderDesafio()` |
-| Experiencia del estudiante | Evaluación final dentro de los intentos permitidos | `EvaluacionFinalScreen` | `evaluacionFinalDe()`, `intentosRestantes()`, `enviarEvaluacion()` |
-| Experiencia del estudiante | Revisar respuestas correctas e incorrectas | `RevisionRespuestasScreen` | `respuestasDe()` |
-| Experiencia del estudiante | Conservar el progreso y confirmar la finalización | `MaterialScreen`, `InicioEstudianteScreen` | `confirmarMaterialRevisado()`, `progreso()` |
-| Informe pedagógico | Generar informe (rendimiento, fortalezas, aspectos a reforzar) | `InformeDocenteScreen` | `generarInforme()` |
-| Informe pedagógico | Validación docente antes de considerarlo definitivo | `InformeDocenteScreen` | `validarInforme()` |
-| Persistencia | Guardar datos y progreso en el dispositivo | — | Room: ver `data/local/PersistenciaPendiente.kt` |
+## Cómo ejecutar el proyecto
 
-**Reglas de negocio que el equipo debe hacer cumplir:**
+1. Clonar el repositorio y abrir la carpeta raíz (`MpazPro3`) en Android Studio.
+2. Esperar que finalice Gradle Sync.
+3. Ejecutar la configuración **app** en un emulador o dispositivo Android (minSdk 24, targetSdk 35).
 
-- El estudiante no puede modificar contenidos ni actividades, ni acceder al informe pedagógico.
-- Un contenido no autorizado por UTP no puede ser asignado por el docente.
-- El número de intentos de la evaluación final lo define el docente y debe respetarse estrictamente.
-- El informe no emite diagnósticos ni aplica consecuencias académicas automáticas.
+---
 
-Para ver todo lo pendiente: **Edit > Find > Find in Files** (Ctrl+Shift+F / Cmd+Shift+F) y buscar `TODO(equipo)`.
+## Pendiente para la próxima entrega (Semana 9 / Entrega final)
 
-## Qué pasa hoy al ejecutar la app (es intencional)
-
-- **Ingresar:** el login siempre rechaza. Hay que entrar con "Modo desarrollo".
-- **Listas:** se muestran todos los contenidos y actividades, sin filtrar (por estado, curso o tipo).
-- **Acciones:** aprobar, rechazar, asignar, responder, enviar la evaluación, generar o validar un informe no cambian nada.
-- **Avance, retroalimentación e intentos:** el avance aparece en 0 %, la retroalimentación de los desafíos y el conteo de intentos aparecen como pendientes, y la revisión de respuestas aparece vacía.
-
-## Orden sugerido de trabajo
-
-1. **Login:** validar campos vacíos y luego las credenciales por perfil.
-2. **UTP:** aprobar y rechazar contenidos, y filtrar la lista.
-3. **Docente:**
-   - Mostrar solo los contenidos aprobados.
-   - Asignarlos al curso con el máximo de intentos.
-4. **Estudiante:**
-   - Mostrar sus contenidos asignados.
-   - Desafíos ordenados con retroalimentación.
-   - Evaluación final con control de intentos.
-   - Revisión de respuestas.
-5. **Docente:**
-   - Mostrar el avance de cada estudiante.
-   - Generar y validar el informe.
-   - Descargar los resultados.
-6. **Persistencia:** reemplazar `MockData` por Room (Semana 9). El caso exige conservar el progreso del estudiante.
-7. **Cierre:**
-   - Quitar el "Modo desarrollo".
-   - Revisar que no quede ningún `TODO(equipo)`.
-   - Reemplazar el logo, los colores y los textos de ejemplo.
-
-## Contenido pedagógico
-
-Los textos de `MockData.kt` son **de ejemplo**. Cada equipo debe trabajar como máximo una unidad por asignatura (Lenguaje, Matemática, Ciencias Naturales, Historia), con los OA que se definan con el CITT. El material debe ser propio, público o expresamente autorizado: no se puede copiar material protegido. Los audios de apoyo complementan la lectura; no la reemplazan.
-
-## Reglas del proyecto
-
-- **Datos:** solo ficticios (usuarios, cursos, respuestas, resultados e informes).
-- **GitHub:**
-  - Un integrante sube esta base como commit inicial.
-  - Después, una rama por funcionalidad (por ejemplo `feature/login`).
-  - Debe haber commits de **ambos** integrantes.
-- **Consultas sobre el caso:** van por el canal Estudiante → Docente → CITT → organización.
-
-## Logo e ícono
-
-Son **provisionales** (un libro abierto con estrella). Para usar el logo oficial que entregue la escuela:
-
-- **Logo:** copiar el PNG a `res/drawable/logo_escuela.png` y borrar `logo_escuela.xml`.
-- **Ícono de la app:** clic derecho en `res` > **New > Image Asset**.
+- Implementar la persistencia local con **Room** (`@Entity`, `@Dao`, `@Database`) y **DataStore** siguiendo la guía en `data/local/PersistenciaPendiente.kt`, para conservar el progreso e informes entre sesiones.
+- Retirar el bloque de "Modo desarrollo" de `LoginScreen.kt` antes de la entrega final.

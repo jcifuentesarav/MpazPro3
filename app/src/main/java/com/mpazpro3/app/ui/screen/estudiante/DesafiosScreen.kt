@@ -1,5 +1,10 @@
 package com.mpazpro3.app.ui.screen.estudiante
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -21,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -28,15 +38,6 @@ import com.mpazpro3.app.navigation.Rutas
 import com.mpazpro3.app.ui.components.BarraSuperior
 import com.mpazpro3.app.viewmodel.MpazProViewModel
 
-/**
- * Desafíos de práctica, uno a la vez, antes de la evaluación final. RF: "desarrollar
- * actividades y desafíos de dificultad progresiva".
- *
- * TODO(equipo):
- *  - desafiosDe() hoy devuelve TODAS las actividades (incluida la evaluación final) sin ordenar.
- *  - responderDesafio() hoy devuelve null: implementar el registro de la respuesta y devolver
- *    true/false para mostrar "¡Correcto!" o "Inténtalo de nuevo".
- */
 @Composable
 fun DesafiosScreen(navController: NavHostController, viewModel: MpazProViewModel) {
     val contenidoId by viewModel.contenidoSeleccionadoId.collectAsState()
@@ -78,13 +79,27 @@ fun DesafiosScreen(navController: NavHostController, viewModel: MpazProViewModel
                 ) { Text(alternativa.texto, style = MaterialTheme.typography.titleMedium) }
             }
 
-            if (respondido) {
-                val texto = when (resultado) {
-                    true -> "¡Correcto!"
-                    false -> "Inténtalo de nuevo."
-                    null -> "(Retroalimentación pendiente: implementar responderDesafio())"
+            AnimatedVisibility(
+                visible = respondido,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                val esCorrecto = resultado == true
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (esCorrecto) Icons.Filled.CheckCircle else Icons.Filled.Error,
+                        contentDescription = null,
+                        tint = if (esCorrecto) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = if (esCorrecto) "¡Correcto!" else "Inténtalo de nuevo.",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (esCorrecto) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                    )
                 }
-                Text(texto, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
